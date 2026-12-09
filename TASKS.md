@@ -9,6 +9,7 @@
 
 - [x] Draft `ARCHITECTURE.md` covering stack decisions, schema, state machine, dual-write failures, idempotency, endpoint contracts, and reconciliation.
 - [x] Cross-check the draft against all seven required sections in the supplied execution plan.
+- [x] Resolve the four review findings in the design: failed-then-captured payment events, exact cached-202 replay, cancel/pay serialization, and complete receipt recovery.
 - [ ] Get the independent Payments Reviewer pass after its free-model provider setup is available, then resolve findings before starting Phase 2.
 
 ## Phase 2 — Skeleton and Infrastructure

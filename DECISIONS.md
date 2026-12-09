@@ -25,3 +25,13 @@ The initial Claude and Gemini assignments failed because their runtimes required
 **Status:** The model defaults were applied. OpenCode provider setup and a successful invocation are still pending, so this choice is not yet runtime-verified. Use only the free Console model path; if setup requires a paid Go plan, leave it and use another no-cost route. Existing threads keep their prior model; future or newly opened threads use these defaults.
 
 **Source:** [OpenCode Console model pricing and free-model terms](https://opencode.ai/docs/console/models/); [OpenCode Go subscription pricing](https://opencode.ai/docs/console/go/).
+
+## D-005 — Treat provider payment failures as non-terminal
+
+**Decision:** Track Razorpay payment entities by provider payment ID. A verified `payment.failed` updates that payment row but leaves its order `AWAITING_PAYMENT`; a verified capture advances the payment row and order even when a failed event arrived first. A captured payment and a `PAID` order cannot be downgraded by delayed failed or authorized events. The order `FAILED` state has no v1 transition until an explicit expiry policy is designed.
+
+**Reason:** Razorpay documents a failed event followed by a captured event for the same transaction and warns that webhook delivery order is not guaranteed. A single failed event therefore cannot represent a terminal order outcome.
+
+**Related design rules:** `/pay` and `/cancel` take the same order-row lock; cancellation is rejected while create outcome is `INITIATING` or `UNKNOWN`. If `/pay` returns `202`, its status and body are saved before sending and remain immutable for all same-key replays; reconciliation changes operation status while the order GET endpoint exposes current state. Receipt recovery uses the exact receipt filter, a fixed time window, full pagination, and the same receipt on retries; provider duplicate-receipt rejection is the final duplicate-creation guard.
+
+**Source:** [Razorpay payment webhook events](https://github.com/razorpay/markdown-docs/blob/master/webhooks/payments.md); [webhook ordering](https://github.com/razorpay/markdown-docs/blob/master/webhooks/validate-test.md); [Fetch All Orders](https://github.com/razorpay/markdown-docs/blob/master/api/orders/fetch-all.md).
