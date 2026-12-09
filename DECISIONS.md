@@ -20,6 +20,8 @@ The initial Claude and Gemini assignments failed because their runtimes required
 
 **Decision:** Set Payments Architect to OpenCode `opencode/deepseek-v4.1-flash-free` at low variant and Payments Reviewer to the same model at high variant. Keep Payments Engineer on Codex `gpt-6.2-sol` at high effort for implementation and tests.
 
-**Reason:** The user requested free models, specifically asked about DeepSeek Flash for inference, and wants to conserve usage without downgrading the coding role. The team model catalog labels this DeepSeek model as free and lists a 200,000-token context window. This is a model-selection choice, not a claim of equivalent quality to the prior verifier model.
+**Reason:** The user requested free models, specifically asked about DeepSeek Flash for inference, and wants to conserve usage without downgrading the coding role. OpenCode's Console catalog lists DeepSeek V4.1 Flash Free at no input or output price, currently for a limited time. The team model catalog lists a 200,000-token context window. This is a model-selection choice, not a claim of equivalent quality to the prior verifier model. OpenCode Go is a separate paid subscription, so do not subscribe or use paid endpoints for this project.
 
-**Status:** The model defaults were applied. OpenCode provider setup and a successful invocation are still pending, so this choice is not yet runtime-verified. Existing threads keep their prior model; future or newly opened threads use these defaults.
+**Status:** The model defaults were applied. OpenCode provider setup and a successful invocation are still pending, so this choice is not yet runtime-verified. Use only the free Console model path; if setup requires a paid Go plan, leave it and use another no-cost route. Existing threads keep their prior model; future or newly opened threads use these defaults.
+
+**Source:** [OpenCode Console model pricing and free-model terms](https://opencode.ai/docs/console/models/); [OpenCode Go subscription pricing](https://opencode.ai/docs/console/go/).
