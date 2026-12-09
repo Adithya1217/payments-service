@@ -7,8 +7,9 @@
 
 ## Phase 1 — Architecture Design
 
-- [ ] Write `ARCHITECTURE.md` covering the requested stack decisions, schema, state machine, dual-write failures, idempotency algorithm, endpoint contracts, and reconciliation job.
-- [ ] Check every requirement against the supplied execution plan before marking the phase complete.
+- [x] Draft `ARCHITECTURE.md` covering stack decisions, schema, state machine, dual-write failures, idempotency, endpoint contracts, and reconciliation.
+- [x] Cross-check the draft against all seven required sections in the supplied execution plan.
+- [ ] Get the independent Payments Reviewer pass after its free-model provider setup is available, then resolve findings before starting Phase 2.
 
 ## Phase 2 — Skeleton and Infrastructure
 
