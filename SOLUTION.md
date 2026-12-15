@@ -201,12 +201,17 @@ Follow the requested sequence for each milestone. Implement the required work, v
 - The [deployment script](deploy/deploy.sh) runs Alembic before starting the API and preserves PostgreSQL and Caddy state across releases. The HTTPS proxy exposes health and the signed webhook. Orders and admin use an SSH tunnel. The base Compose database retains the M5 log settings.
 - Payments Engineer reported 123 tests passing, successful workflow lint and archive checks, and a 9.24-second local redeploy. Dusk bot independently ran `docker compose --profile test run --build --rm test pytest -q -p no:cacheprovider` against isolated PostgreSQL 15.20. All 123 tests passed in 2.25 seconds. Alembic reported that the migrated schema matched the models.
 - The independent `bash tests/deploy_smoke.sh` passed local HTTPS route isolation, admin access, signed webhook deduplication, safe proxy logs on a failed migration, and byte-identical order replay after redeployment. The local redeploy command took 8.545 seconds. The smoke used a local CA and synthetic provider settings.
-- Choose the GitHub repository and open Razorpay in Test Mode. Keep credentials in the host's secret configuration. Confirm included GitHub Actions usage and block paid overage before enabling hosted CI. The checkout awaits a GitHub destination and authorization to publish.
+- The source is published at [Adithya1217/payments-service](https://github.com/Adithya1217/payments-service). For the Compose deployment, use Razorpay Test Mode, keep credentials in the host's secret configuration, and confirm included GitHub Actions usage before manually packaging a release.
 
-1. Select the hosting target and GitHub repository for the test-mode demo. The implementation is in the local working tree and this checkout has no Git remote configured. Commit the reviewed release files, publish to the chosen repository, and require a passing hosted CI run.
+1. Select a hosting target for the Compose deployment and package a reviewed commit with a passing hosted CI run.
 2. Provision PostgreSQL, apply the M5 database logging protections, and run `alembic upgrade head` before the API starts serving. Configure the database connection, admin token, Razorpay test keys and webhook secret through the host's secret settings. Enable scheduled reconciliation for the test-mode demo.
 3. Use HTTPS for `/health` and the signed Razorpay webhook. Restrict order and admin routes to trusted callers. Public production order access requires caller authorization and merchant-controlled pricing.
 4. From the deployed service, verify `/health`, a protected test-order create and replay, actual Razorpay test-mode webhook delivery, and reconciliation of a missed capture. Document the deployment, time a clean redeploy against the 15-minute target, and gate the deploy job on green CI on `main`.
+
+#### Render portfolio demo on 15 December 2026
+
+- The [public demo](https://payments-service-dp3k.onrender.com/) deployed from `cd5f931` on one Free Docker web service in Singapore. The first deploy took 82 seconds. Automatic deploys are off. [Render deploy](https://dashboard.render.com/web/srv-dcge032fngtc73e24q60/deploys/dep-dcge03qfngtc73e24rkg) · [Passing GitHub Actions run](https://github.com/Adithya1217/payments-service/actions/runs/49480167033)
+- The live HTTPS check returned `200` with healthy PostgreSQL. The browser showed all four walkthrough steps. Create and replay returned identical `201` responses for one stored order, and a simulated capture moved it to `PAID`. The order, admin, webhook, and OpenAPI routes returned `404`. A write to the demo scenario returned `405`.
 
 ### Current status and next steps
 
@@ -217,7 +222,7 @@ Follow the requested sequence for each milestone. Implement the required work, v
 - **M2** is complete locally. The persisted-order payment flow and Razorpay adapter passed PostgreSQL and simulated provider checks.
 - **M3** is complete locally. Idempotent cancellation and verified webhook processing passed PostgreSQL tests.
 - **M4 through M6** passed independent local review.
-- **M7** passed the local deployment rehearsal. Hosted CI, public HTTPS, actual Razorpay Test Mode delivery and missed-capture reconciliation, and a hosted redeploy within 15 minutes remain open.
+- **M7** passed the local Compose rehearsal and the live Render portfolio checks. The hosted Compose deployment still needs its packaged release, protected HTTPS checks, actual Razorpay Test Mode delivery and missed-capture reconciliation, and a timed redeploy.
 - **Model selection history:** initial Claude/Gemini assignments needed account setup, and the ChatGPT Plan catalog had no selectable model, so Codex was used temporarily.
 - **Current role defaults:** Architect and Reviewer use OpenCode `opencode/deepseek-v4.1-flash-free` at low and high variants, replacing the temporary fallback for those roles. Engineer remains on Codex `gpt-6.2-sol` at high effort.
 - **Model setup and limits:** at selection time, OpenCode's Console catalog listed the DeepSeek Flash model at no input/output price for a limited time, and the team catalog listed a 200,000-token context window. This was not a claim of equal quality to the prior verifier model. Provider setup and successful invocation remain unverified, so runtime identity is unknown.

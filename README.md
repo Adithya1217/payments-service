@@ -2,6 +2,8 @@
 
 A FastAPI and PostgreSQL service for order creation, idempotent retries, and payment state transitions. The portfolio demo uses synthetic data to show one order moving from `PENDING` to `AWAITING_PAYMENT` to `PAID`.
 
+[Open the live portfolio demo](https://payments-service-dp3k.onrender.com/). The first visit after a period of inactivity may take about a minute.
+
 ## Run the portfolio demo
 
 ```sh
