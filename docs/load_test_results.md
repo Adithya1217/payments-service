@@ -74,3 +74,211 @@ configuration, so no performance tuning was needed.
 The results apply to this local create and replay workload. Hosted CI, hosted
 latency and real Razorpay test-mode reconciliation and webhook delivery were
 outside the measured run.
+
+## Compose rerun on 15 December 2026
+
+**Scope:** local loopback, single Uvicorn worker, provider config blank.
+
+k6 1.6.1 ran on macOS 27.0.1 (Apple Silicon, 16 GiB RAM) against the isolated
+Compose API on Linux arm64. The API used Python 3.11.18, Uvicorn 0.56.0,
+FastAPI 0.166.0, SQLAlchemy 2.0.59 and psycopg2-binary 2.9.13. It used application
+JSON logs with Uvicorn access logs disabled. PostgreSQL 15.20 was at Alembic
+revision `0001` with `fsync=on` and `synchronous_commit=on`. Admin settings
+were blank and reconciliation was disabled. The Compose project used a
+disposable database and bound the API's published port to `127.0.0.1`.
+
+### Measured results
+
+**PENDING VERIFICATION.** k6 create ramp and hold did not pass. TODO: diagnose the local Compose threshold misses and capture a passing run before updating the README.
+
+| Workload | Measured requests | Requests/s | p95 | p99 | HTTP failures | Dropped |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create ramp and hold | 74,618 | 414.538 | 270.595 ms | 436.359 ms | 0 / 74,618 (0.00%) | 382 |
+| Create hold | 59,619 | 496.825 | 291.682 ms | 460.097 ms | 0 / 59,619 (0.00%) | Included in total |
+| Replay | 3,000 | 100.000 | 4.380 ms | 5.991 ms | 0 / 3,000 (0.00%) | 0 |
+
+The create command exited 99. The overall and hold p95 exceeded 200 ms, the hold
+missed its 60,000-request threshold, and k6 recorded
+382 dropped iterations across ramp and hold.
+k6 reported reaching its 200 active virtual users during the hold. HTTP failure
+thresholds passed. Replay met all thresholds. All 3,000 measured replays returned
+HTTP 201 and matched the warmed response bytes.
+
+Overall create throughput uses k6's measured rate. The hold rate divides
+59,619 requests by 120 scheduled seconds. k6's tagged hold rate of
+331.211 requests/s uses the full ramp-plus-hold runtime. Replay
+throughput uses 30 scheduled seconds and excludes 20 setup requests.
+
+PostgreSQL stored 74,618 create-run orders and 20 replay-run orders. All 74,638
+benchmark keys were completed with cached HTTP 201 responses. The benchmark
+recorded zero provider payments and payment attempts.
+
+### Commands and exit status
+
+Run from the repository root with disposable local database credentials. The JSON exports are byte-identical to k6's output. The console transcripts
+omit only trailing terminal spaces and blank lines at the end.
+
+~~~sh
+docker compose --env-file /dev/null -f compose.yaml -p payments-step5-33d9e4b7 --profile test run --build --rm -T test pytest -v -p no:cacheprovider tests/test_orders.py::test_100_concurrent_requests_create_one_order
+docker compose --env-file /dev/null -f compose.yaml -p payments-step5-33d9e4b7 up --build --wait --wait-timeout 90 api
+env MODE=create K6_NO_USAGE_REPORT=true BASE_URL=http://127.0.0.1:57862 NO_PROXY=127.0.0.1 no_proxy=127.0.0.1 /private/tmp/payments-m56.E2My3G/k6-v1.6.1-macos-arm64/k6 run --quiet --summary-export /private/tmp/payments-release-step5.f2OU6Q/create-summary.json k6/load_test.js
+env MODE=replay K6_NO_USAGE_REPORT=true BASE_URL=http://127.0.0.1:57862 NO_PROXY=127.0.0.1 no_proxy=127.0.0.1 /private/tmp/payments-m56.E2My3G/k6-v1.6.1-macos-arm64/k6 run --quiet --summary-export /private/tmp/payments-release-step5.f2OU6Q/replay-summary.json k6/load_test.js
+docker compose --env-file /dev/null -f compose.yaml -p payments-step5-33d9e4b7 down --volumes --remove-orphans
+~~~
+
+| Check | Start (UTC) | End (UTC) | Exit |
+| --- | --- | --- | ---: |
+| Compose config | 2026-12-15T07:13:12Z | 2026-12-15T07:13:12Z | 0 |
+| 100-request pytest | 2026-12-15T07:13:12Z | 2026-12-15T07:13:20Z | 0 |
+| Compose startup | 2026-12-15T07:13:20Z | 2026-12-15T07:13:25Z | 0 |
+| Effective API settings | 2026-12-15T07:13:25Z | 2026-12-15T07:13:26Z | 0 |
+| Loopback health | 2026-12-15T07:13:26Z | 2026-12-15T07:13:26Z | 0 |
+| PostgreSQL settings | 2026-12-15T07:13:26Z | 2026-12-15T07:13:26Z | 0 |
+| k6 version | 2026-12-15T07:13:26Z | 2026-12-15T07:13:26Z | 0 |
+| k6 create ramp and hold | 2026-12-15T07:13:26Z | 2026-12-15T07:16:26Z | 99 |
+| k6 replay | 2026-12-15T07:16:26Z | 2026-12-15T07:16:56Z | 0 |
+| PostgreSQL persistence | 2026-12-15T07:16:56Z | 2026-12-15T07:16:56Z | 0 |
+| Compose teardown | 2026-12-15T07:16:56Z | 2026-12-15T07:16:57Z | 0 |
+
+Focused PostgreSQL test output:
+
+~~~text
+tests/test_orders.py::test_100_concurrent_requests_create_one_order PASSED [100%]
+
+============================== 1 passed in 0.19s ===============================
+~~~
+
+Persisted counts by benchmark run:
+
+~~~text
+customer_id        | orders
+---------------------------+--------
+ m6-2qMJywytUmsP30vPRLMnEg |  74618
+ m6-7DMHs74HMNnw7ZDlFKIVeg |     20
+(2 rows)
+
+              key_prefix               | distinct_keys | completed_201
+---------------------------------------+---------------+---------------
+ m6-2qMJywytUmsP30vPRLMnEg-create_hold |         59619 |         59619
+ m6-2qMJywytUmsP30vPRLMnEg-create_ramp |         14999 |         14999
+ m6-7DMHs74HMNnw7ZDlFKIVeg-replay      |            20 |            20
+(3 rows)
+
+ payment_attempts | provider_payments
+------------------+-------------------
+                0 |                 0
+(1 row)
+~~~
+
+#### Create k6 output
+
+[Console](load-test/2026-12-15/create-console.txt) · [JSON export](load-test/2026-12-15/create-summary.json)
+
+~~~text
+time="2026-12-15T12:43:26+05:30" level=info msg="Run ID m6-2qMJywytUmsP30vPRLMnEg" source=console
+time="2026-12-15T12:45:19+05:30" level=warning msg="Insufficient VUs, reached 200 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=create_hold
+
+
+  █ THRESHOLDS
+
+    dropped_iterations
+    ✗ 'count==0' count=382
+
+    http_req_duration
+    ✗ 'p(95)<200' p(95)=270.59ms
+
+      {scenario:create_hold}
+      ✗ 'p(95)<200' p(95)=291.68ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+      {scenario:create_hold}
+      ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{scenario:create_hold}
+    ✗ 'count==60000' count=59619
+
+
+  █ TOTAL RESULTS
+
+    HTTP
+    http_req_duration..............: avg=31.51ms min=1.3ms  med=1.7ms  max=691.34ms p(95)=270.59ms p(99)=436.35ms
+      { expected_response:true }...: avg=31.51ms min=1.3ms  med=1.7ms  max=691.34ms p(95)=270.59ms p(99)=436.35ms
+      { scenario:create_hold }.....: avg=35.64ms min=1.3ms  med=1.65ms max=691.34ms p(95)=291.68ms p(99)=460.09ms
+    http_req_failed................: 0.00% 0 out of 74618
+      { scenario:create_hold }.....: 0.00% 0 out of 59619
+    http_reqs......................: 74618 414.537529/s
+      { scenario:create_hold }.....: 59619 331.211141/s
+
+    EXECUTION
+    dropped_iterations.............: 382   2.122187/s
+    iteration_duration.............: avg=31.64ms min=1.37ms med=1.84ms max=691.48ms p(95)=270.72ms p(99)=436.47ms
+    iterations.....................: 74618 414.537529/s
+    vus............................: 1     min=0          max=200
+    vus_max........................: 350   min=350        max=350
+
+    NETWORK
+    data_received..................: 28 MB 155 kB/s
+    data_sent......................: 20 MB 113 kB/s
+
+
+
+time="2026-12-15T12:46:26+05:30" level=error msg="thresholds on metrics 'dropped_iterations, http_req_duration, http_req_duration{scenario:create_hold}, http_reqs{scenario:create_hold}' have been crossed"
+~~~
+
+#### Replay k6 output
+
+[Console](load-test/2026-12-15/replay-console.txt) · [JSON export](load-test/2026-12-15/replay-summary.json)
+
+~~~text
+time="2026-12-15T12:46:26+05:30" level=info msg="Run ID m6-7DMHs74HMNnw7ZDlFKIVeg" source=console
+
+
+  █ THRESHOLDS
+
+    checks{scenario:replay}
+    ✓ 'rate==1' rate=100.00%
+
+    dropped_iterations
+    ✓ 'count==0' count=0
+
+    http_req_duration{scenario:replay}
+    ✓ 'p(99)>=0' p(99)=5.99ms
+
+    http_req_failed{scenario:replay}
+    ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{scenario:replay}
+    ✓ 'count==3000' count=3000
+
+
+  █ TOTAL RESULTS
+
+    checks_total.......: 6000    199.726029/s
+    checks_succeeded...: 100.00% 6000 out of 6000
+    checks_failed......: 0.00%   0 out of 6000
+
+    ✓ replay returns 201
+    ✓ replay matches warmup bytes
+
+    HTTP
+    http_req_duration..............: avg=3.05ms min=1.35ms med=3.09ms max=34.45ms p(95)=4.35ms p(99)=5.98ms
+      { expected_response:true }...: avg=3.05ms min=1.35ms med=3.09ms max=34.45ms p(95)=4.35ms p(99)=5.98ms
+      { scenario:replay }..........: avg=3.06ms min=1.35ms med=3.09ms max=34.45ms p(95)=4.38ms p(99)=5.99ms
+    http_req_failed................: 0.00%  0 out of 3020
+      { scenario:replay }..........: 0.00%  0 out of 3000
+    http_reqs......................: 3020   100.528768/s
+      { scenario:replay }..........: 3000   99.863015/s
+
+    EXECUTION
+    dropped_iterations.............: 0      0/s
+    iteration_duration.............: avg=3.42ms min=1.58ms med=3.44ms max=34.87ms p(95)=4.79ms p(99)=6.37ms
+    iterations.....................: 3000   99.863015/s
+    vus............................: 0      min=0         max=0
+    vus_max........................: 20     min=20        max=20
+
+    NETWORK
+    data_received..................: 1.1 MB 38 kB/s
+    data_sent......................: 796 kB 27 kB/s
+~~~

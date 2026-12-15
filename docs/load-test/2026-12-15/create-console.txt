@@ -1,0 +1,50 @@
+time="2026-12-15T12:43:26+05:30" level=info msg="Run ID m6-2qMJywytUmsP30vPRLMnEg" source=console
+time="2026-12-15T12:45:19+05:30" level=warning msg="Insufficient VUs, reached 200 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=create_hold
+
+
+  █ THRESHOLDS
+
+    dropped_iterations
+    ✗ 'count==0' count=382
+
+    http_req_duration
+    ✗ 'p(95)<200' p(95)=270.59ms
+
+      {scenario:create_hold}
+      ✗ 'p(95)<200' p(95)=291.68ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+      {scenario:create_hold}
+      ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{scenario:create_hold}
+    ✗ 'count==60000' count=59619
+
+
+  █ TOTAL RESULTS
+
+    HTTP
+    http_req_duration..............: avg=31.51ms min=1.3ms  med=1.7ms  max=691.34ms p(95)=270.59ms p(99)=436.35ms
+      { expected_response:true }...: avg=31.51ms min=1.3ms  med=1.7ms  max=691.34ms p(95)=270.59ms p(99)=436.35ms
+      { scenario:create_hold }.....: avg=35.64ms min=1.3ms  med=1.65ms max=691.34ms p(95)=291.68ms p(99)=460.09ms
+    http_req_failed................: 0.00% 0 out of 74618
+      { scenario:create_hold }.....: 0.00% 0 out of 59619
+    http_reqs......................: 74618 414.537529/s
+      { scenario:create_hold }.....: 59619 331.211141/s
+
+    EXECUTION
+    dropped_iterations.............: 382   2.122187/s
+    iteration_duration.............: avg=31.64ms min=1.37ms med=1.84ms max=691.48ms p(95)=270.72ms p(99)=436.47ms
+    iterations.....................: 74618 414.537529/s
+    vus............................: 1     min=0          max=200
+    vus_max........................: 350   min=350        max=350
+
+    NETWORK
+    data_received..................: 28 MB 155 kB/s
+    data_sent......................: 20 MB 113 kB/s
+
+
+
+time="2026-12-15T12:46:26+05:30" level=error msg="thresholds on metrics 'dropped_iterations, http_req_duration, http_req_duration{scenario:create_hold}, http_reqs{scenario:create_hold}' have been crossed"
