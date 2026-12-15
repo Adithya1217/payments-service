@@ -1,0 +1,65 @@
+name: Payments service CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Configure the temporary database
+        run: |
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          printf 'POSTGRES_PASSWORD=%s\nDATABASE_URL=postgresql+psycopg2://payments:%s@db:5432/payments\n' \
+            "$password" "$password" >> "$GITHUB_ENV"
+
+      - name: Build and start the PostgreSQL and API stack
+        run: docker compose up --build --wait --wait-timeout 90
+
+      - name: Check the migrated schema against the models
+        run: docker compose exec -T api alembic check
+
+      - name: Run tests against PostgreSQL
+        run: docker compose --profile test run --build --rm test
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
+
+  prepare-deploy:
+    needs: foundation
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Exercise the deployment with local fixtures
+        run: bash tests/deploy_smoke.sh
+
+      - name: Package the tested main commit
+        run: |
+          cd "$RUNNER_TEMP"
+          git -C "$GITHUB_WORKSPACE" archive --format=tar.gz --output="$RUNNER_TEMP/payments.tar.gz" "$GITHUB_SHA" \
+            .dockerignore Dockerfile pyproject.toml uv.lock alembic.ini alembic app \
+            compose.yaml compose.deploy.yaml deploy ':!app/graphify-out'
+          sha256sum payments.tar.gz > payments.tar.gz.sha256
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: payments-demo-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/payments.tar.gz
+            ${{ runner.temp }}/payments.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 3

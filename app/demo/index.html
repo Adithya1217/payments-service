@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Inspect one payment flow through FastAPI and PostgreSQL, from order creation and idempotent replay to simulated capture.">
+  <title>Payments &amp; Order Service</title>
+  <link rel="stylesheet" href="/demo/style.css">
+  <script src="/demo/demo.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap topbar">
+      <span class="brand"><span class="brand-mark" aria-hidden="true">▰</span> Payments &amp; Order Service</span>
+      <a href="https://github.com/Adithya1217/payments-service">Source code <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="title">
+      <p class="eyebrow">Payment lifecycle demo</p>
+      <h1 id="title">One order.<br>One recorded payment.</h1>
+      <p>Follow a synthetic INR order through creation, idempotent replay, and simulated capture. FastAPI runs the scenario in PostgreSQL at startup. Each step shows the recorded result.</p>
+      <dl class="summary">
+        <div><dt>Order amount</dt><dd id="amount">…</dd></div>
+        <div><dt>Order rows</dt><dd id="order-count">…</dd></div>
+        <div><dt>Final order status</dt><dd id="final-status">…</dd></div>
+      </dl>
+    </section>
+    <section class="trace" aria-labelledby="trace-title">
+      <h2 id="trace-title">Inspect the payment flow</h2>
+      <p id="notice" role="status">Loading the recorded scenario…</p>
+      <div class="workspace" id="workspace" hidden>
+        <ol class="steps" aria-label="Payment flow steps">
+          <li><button type="button" data-step="create" aria-pressed="true">Create order <span>01</span></button></li>
+          <li><button type="button" data-step="replay" aria-pressed="false">Replay request <span>02</span></button></li>
+          <li><button type="button" data-step="link" aria-pressed="false">Link provider order <span>03</span></button></li>
+          <li><button type="button" data-step="capture" aria-pressed="false">Apply simulated capture <span>04</span></button></li>
+        </ol>
+        <div class="result" aria-live="polite">
+          <div class="result-heading">
+            <h3 id="step-title">Create order</h3>
+            <span id="step-status" class="status"></span>
+          </div>
+          <p id="step-description"></p>
+          <pre><code id="step-output"></code></pre>
+        </div>
+      </div>
+    </section>
+    <footer>Read-only demo. No Razorpay network calls or actual charges.</footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,23 @@
+FROM python:3.11-slim-bookworm
+COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /usr/local/bin/uv
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-15 tini \
+    && rm -rf /var/lib/apt/lists/* \
+    && pg_dropcluster --stop 15 main \
+    && useradd --uid 10001 --no-create-home demo
+
+WORKDIR /service
+ENV PATH="/service/.venv/bin:/usr/lib/postgresql/15/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev
+COPY app ./app
+COPY alembic.ini ./
+COPY alembic ./alembic
+COPY deploy/start-demo.sh ./start-demo.sh
+
+USER demo
+ENTRYPOINT ["/usr/bin/tini", "--", "/bin/sh", "/service/start-demo.sh"]

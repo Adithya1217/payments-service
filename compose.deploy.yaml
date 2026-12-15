@@ -1,0 +1,36 @@
+x-deploy-logging: &deploy-logging
+  driver: local
+
+services:
+  db:
+    restart: unless-stopped
+    logging: *deploy-logging
+  api:
+    restart: unless-stopped
+    logging: *deploy-logging
+    environment:
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?Set the demo admin token}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:?Set the Razorpay test-mode key ID}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:?Set the Razorpay test-mode key secret}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:?Set the Razorpay test webhook secret}
+      RECONCILIATION_ENABLED: "true"
+  proxy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    logging: *deploy-logging
+    environment:
+      CADDY_HOST: ${CADDY_HOST:?Set the demo HTTPS hostname}
+    ports:
+      - "${PROXY_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
+      - "${PROXY_BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:

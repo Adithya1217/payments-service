@@ -1,0 +1,29 @@
+{
+	admin off
+	skip_install_trust
+	log {
+		format filter {
+			request delete
+		}
+	}
+}
+
+{$CADDY_HOST} {
+	@public {
+		method GET
+		path /health
+	}
+	handle @public {
+		reverse_proxy api:8000
+	}
+	@webhook {
+		method POST
+		path /webhooks/razorpay
+	}
+	handle @webhook {
+		reverse_proxy api:8000
+	}
+	handle {
+		respond 404
+	}
+}
