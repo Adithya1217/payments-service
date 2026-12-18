@@ -87,11 +87,11 @@ cd5f931 Build payments service and Render portfolio demo
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| C1. First screen | FAIL | [README:1](../README.md#L1) leads with the invariant, one headline result with a proof link, and the live demo with its wake note. Docs starts at [README:9](../README.md#L9). The second headline result is missing. [README:5](../README.md#L5) marks the Compose benchmark pending. Public `main` has the older README without the local first-screen evidence. |
-| C2. Numeric claims | PASS | The numeric statements actually made in the local README have evidence in the table below. The pending benchmark entry makes no throughput or latency claim. |
+| C1. First screen | PASS | [README:1](../README.md#L1) leads with the invariant. Both headline results link to their evidence at [README:4](../README.md#L4) and [README:5](../README.md#L5). The live demo and wake note are at [README:7](../README.md#L7), followed by Docs at [README:9](../README.md#L9). This check covers the local README. |
+| C2. Numeric claims | PASS | The table below maps the local README claims to their evidence. |
 | C3. Invariant scope | PASS | [README:1](../README.md#L1) specifies one order per key, at most one active attempt, webhook deduplication, and manual review for double captures. The tests use a simulated provider and assert both captures are recorded with the first payment still linked. [Payment test](../tests/test_payments.py#L295) · [Webhook test](../tests/test_webhooks.py#L212) |
 | C4. Limitations | PASS | [README:29](../README.md#L29) covers the fixed and read-only hosted demo, separate provider captures and manual review, and the local loopback single-worker benchmark. The older public README lacks this section. |
-| C5. Raw dated benchmark evidence | PASS | [Commands and exit status](load_test_results.md#L116), [create console](load-test/2026-12-15/create-console.txt#L1), [create JSON](load-test/2026-12-15/create-summary.json#L76), and [replay console](load-test/2026-12-15/replay-console.txt#L1) exist. The create run began at `2026-12-15T07:13:26Z` and exited 99. Replay exited 0. The check passes for the recorded evidence. The create benchmark is still pending. |
+| C5. Raw dated benchmark evidence | PASS | [Commands and exit status](load_test_results.md#L116), [create console](load-test/2026-12-15/create-console.txt#L1), [create JSON](load-test/2026-12-15/create-summary.json#L76), and [replay console](load-test/2026-12-15/replay-console.txt#L1) exist. The 15 December create run began at `2026-12-15T07:13:26Z` and exited 99. Replay exited 0. |
 
 First eight lines of the audited README
 
@@ -100,7 +100,7 @@ Creates exactly one order per idempotency key and at most one active payment att
 [Order retries](tests/test_orders.py#L234) · [Payment attempts](tests/test_payments.py#L295) · [Duplicate webhooks](tests/test_webhooks.py#L141) · [Second capture](tests/test_webhooks.py#L212)
 
 - [0 duplicate orders across 100 concurrent same-key requests](tests/test_orders.py#L234)
-- Local order-creation benchmark (loopback, single worker) is **PENDING VERIFICATION**. The [fresh Compose run](docs/load_test_results.md#compose-rerun-on-15-december-2026) missed its k6 thresholds. TODO: capture a passing local run.
+- Local order creation (one worker, 500 requests/s target): **642.24 ms p95** in the hold ([raw k6 output](docs/load_test_results.md#raw-k6-create-output)). k6 hit its 200-active-virtual-user cap during the hold and dropped 11,684 iterations (15.58% of scheduled iterations).
 
 [Live demo](https://payments-service-dp3k.onrender.com/) · Render’s free instance can take about a minute to wake after inactivity. [Deployment record](SOLUTION.md#render-portfolio-demo-on-15-december-2026) · [Free service limits](https://render.com/docs/free)
 
@@ -111,7 +111,7 @@ Creates exactly one order per idempotency key and at most one active payment att
 | One order per key. Zero duplicates across 100 same-key concurrent requests. | [test_orders.py:234](../tests/test_orders.py#L234) gathers 100 POSTs, asserts all `201` with identical body bytes, and queries PostgreSQL for exactly one order. A7 included this test. | Yes |
 | At most one active payment attempt per order under retries. | [test_payments.py:295](../tests/test_payments.py#L295) asserts one provider call and one attempt after same-key and different-key concurrency. The database enforces uniqueness for active attempts. [Migration:144](../alembic/versions/0001_initial_payment_schema.py#L144) | Yes |
 | Second distinct capture flags manual review and preserves the first payment. | [test_webhooks.py:212](../tests/test_webhooks.py#L212) asserts both rows, the first linked payment, and the warning. | Yes |
-| The 15 December Compose run used one loopback worker, with provider settings blank, and missed the create thresholds. | [load_test_results.md:78](load_test_results.md#L78) describes the run and [its dated transcript](load-test/2026-12-15/create-console.txt#L1) records the failures. | Yes |
+| The 18 December Compose run used one worker and measured 642.24 ms hold p95 at a 500 requests/s target. k6 reported its 200-active-VU cap and 11,684 dropped iterations (15.58% across the run). | [Rerun setup and measured results](load_test_results.md#clean-compose-rerun-on-18-december-2026) and [load_test_results.md:338](load_test_results.md#L338). | Yes |
 | First Render request after inactivity can take about one minute. | [Render free.md, line 53](https://render.com/docs/free.md#spinning-down-on-idle) is the provider's estimate. The deployment record identifies the service as Free. [SOLUTION.md:213](../SOLUTION.md#L213) | Yes |
 | One demo startup scenario, identical `201` responses, and one persisted order. | [Demo scenario:40](../app/demo/server.py#L40) and [demo_smoke.sh:51](../tests/demo_smoke.sh#L51). A2 returned these values from the live service. | Yes |
 | Local full API defaults to loopback port `8000`. | [compose.yaml:49](../compose.yaml#L49) and A5. | Yes |
@@ -130,6 +130,6 @@ Creates exactly one order per idempotency key and at most one active payment att
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| E1. Readiness to link on a resume | FAIL | The required second headline benchmark is unverified. The Compose create hold recorded p95 of **291.68 ms** against **<200 ms**, **59,619** requests against **60,000**, and **382** dropped iterations across ramp and hold against **0**. [Raw create run](load-test/2026-12-15/create-console.txt#L17) · [Recorded results](load_test_results.md#L90) |
+| E1. Readiness to link on a resume | FAIL | The README headline links to the measured result. The unchanged Compose create gate exited **99**. Overall p95 was **632 ms** and hold p95 was **642.24 ms** against **<200 ms**. The hold completed **48,316 of 60,000** requests and k6 dropped **11,684** iterations against a threshold of **0**. Both HTTP error-rate thresholds passed. [Raw k6 output](load_test_results.md#raw-k6-create-output) |
 
-**RED / BLOCKED.** Hold the resume link until the Compose create benchmark passes and the second headline number links to its proof.
+**RED / BLOCKED.** Hold the resume link. The required Compose create gate still fails its latency, request-count, and dropped-iteration thresholds.

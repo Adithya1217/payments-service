@@ -2,7 +2,7 @@ Creates exactly one order per idempotency key and at most one active payment att
 [Order retries](tests/test_orders.py#L234) · [Payment attempts](tests/test_payments.py#L295) · [Duplicate webhooks](tests/test_webhooks.py#L141) · [Second capture](tests/test_webhooks.py#L212)
 
 - [0 duplicate orders across 100 concurrent same-key requests](tests/test_orders.py#L234)
-- Local order-creation benchmark (loopback, single worker) is **PENDING VERIFICATION**. The [fresh Compose run](docs/load_test_results.md#compose-rerun-on-15-december-2026) missed its k6 thresholds. TODO: capture a passing local run.
+- Local order creation (one worker, 500 requests/s target): **642.24 ms p95** in the hold ([raw k6 output](docs/load_test_results.md#raw-k6-create-output)). k6 hit its 200-active-virtual-user cap during the hold and dropped 11,684 iterations (15.58% of scheduled iterations).
 
 [Live demo](https://payments-service-dp3k.onrender.com/) · Render’s free instance can take about a minute to wake after inactivity. [Deployment record](SOLUTION.md#render-portfolio-demo-on-15-december-2026) · [Free service limits](https://render.com/docs/free)
 
@@ -10,7 +10,7 @@ Creates exactly one order per idempotency key and at most one active payment att
 
 - [Architecture](SOLUTION.md#architecture-design)
 - [Dual-write failures and recovery](SOLUTION.md#4-dual-write-failure-matrix)
-- [Local load-test results](docs/load_test_results.md#compose-rerun-on-15-december-2026)
+- [Local load-test results](docs/load_test_results.md#clean-compose-rerun-on-18-december-2026)
 
 ## What the live demo is (and isn't)
 
@@ -30,7 +30,7 @@ The walkthrough is read-only. Clicking **Replay request** displays the saved res
 
 - The hosted demo is a fixed, read-only walkthrough with no public POST, admin, or webhook route. The full API and payment flow run via Docker Compose with Razorpay Test Mode. [Demo route checks](tests/demo_smoke.sh#L69) · [Test Mode setup](docs/deploy.md#compose-deployment-with-razorpay-test-mode)
 - The service records a second distinct provider capture, keeps the first capture on the order, and flags the second for manual review. Preventing the second capture at the provider is outside the service’s control. [Second-capture test](tests/test_webhooks.py#L212)
-- The benchmark uses local loopback, one Uvicorn worker, and blank provider settings. The 100-request test sends requests in-process to one FastAPI instance backed by PostgreSQL. Multi-worker behavior and concurrency over a real network remain unverified. [Benchmark environment](docs/load_test_results.md#compose-rerun-on-15-december-2026) · [Test client](tests/conftest.py#L19) · [Concurrency test](tests/test_orders.py#L234)
+- The benchmark uses local loopback, one Uvicorn worker, and blank provider settings. The 100-request test sends requests in-process to one FastAPI instance backed by PostgreSQL. Multi-worker behavior and concurrency over a real network remain unverified. [Benchmark environment](docs/load_test_results.md#clean-compose-rerun-on-18-december-2026) · [Test client](tests/conftest.py#L19) · [Concurrency test](tests/test_orders.py#L234)
 
 ## Run the portfolio demo
 

@@ -89,7 +89,7 @@ disposable database and bound the API's published port to `127.0.0.1`.
 
 ### Measured results
 
-**PENDING VERIFICATION.** k6 create ramp and hold did not pass. TODO: diagnose the local Compose threshold misses and capture a passing run before updating the README.
+The 15 December Compose create run failed its k6 thresholds.
 
 | Workload | Measured requests | Requests/s | p95 | p99 | HTTP failures | Dropped |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -282,3 +282,114 @@ time="2026-12-15T12:46:26+05:30" level=info msg="Run ID m6-7DMHs74HMNnw7ZDlFKIVe
     data_received..................: 1.1 MB 38 kB/s
     data_sent......................: 796 kB 27 kB/s
 ~~~
+
+## Clean Compose rerun on 18 December 2026
+
+Grafana k6 1.6.1 ran on macOS 27.0.1 (arm64) against the full Compose API on
+loopback port 8000. A fresh project volume was migrated to Alembic revision
+`0001 (head)`. Only PostgreSQL 15.20 and the single Uvicorn API worker were
+running in the benchmark project. PostgreSQL used `fsync=on` and
+`synchronous_commit=on`. The test profile and demo were inactive, the
+reconciliation scheduler was disabled, and provider and admin config were
+blank. The API health probe returned `{"status":"ok","db":"ok"}`.
+
+The [unchanged create workload](../k6/load_test.js#L19) ramps to 500 requests/s
+over 60 seconds and offers 500 requests/s for the 120-second hold. k6 started
+at `2026-12-18T07:47:46Z`, finished at `2026-12-18T07:50:47Z`, and exited **99**.
+
+| Workload | Requests | Requests/s | p95 | p99 | HTTP failures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create ramp and hold | 63,315 | 351.05 | 632 ms | 688.85 ms | 0 / 63,315 |
+| Create hold | 48,316 of 60,000 | 402.63 | 642.24 ms | 700.45 ms | 0 / 48,316 |
+
+The hold rate divides 48,316 requests by the 120 scheduled seconds. The tagged
+k6 rate in the output uses the full ramp-plus-hold runtime. The hold reached
+k6's 200-active-VU cap. k6 dropped 11,684 of the run's 74,999 scheduled
+iterations (15.58%). The overall and hold p95 both exceeded 200 ms, the hold
+missed the 60,000-request threshold, and dropped iterations exceeded zero.
+Both HTTP failure-rate thresholds passed.
+
+### Rerun commands
+
+From the repository root, with disposable `DATABASE_URL` and
+`POSTGRES_PASSWORD` values exported and `COMPOSE_PROFILES` unset. The first
+command brought down the default Compose project if present. The named
+benchmark project used a new database volume.
+
+~~~sh
+docker compose --env-file /dev/null -f compose.yaml -p payments-service down
+docker compose --env-file /dev/null -f compose.yaml -p payments-release-rerun down
+docker compose --env-file /dev/null -f compose.yaml -p payments-release-rerun up -d --wait --wait-timeout 60 db
+docker compose --env-file /dev/null -f compose.yaml -p payments-release-rerun run --build --rm --no-deps -T migrate
+docker compose --env-file /dev/null -f compose.yaml -p payments-release-rerun up -d --no-deps --wait --wait-timeout 60 api
+curl -fsS --max-time 10 http://localhost:8000/health
+~~~
+
+The script requires a numeric loopback address, so k6 used `127.0.0.1` on
+the same port. `k6_bin` points to the k6 executable. `run_dir` points to a
+temporary directory containing `k6-config.json` with `{}`.
+
+~~~sh
+env -i PATH="$PATH" MODE=create K6_NO_USAGE_REPORT=true BASE_URL=http://127.0.0.1:8000 \
+  "$k6_bin" run --config "$run_dir/k6-config.json" --quiet \
+  --summary-export "$run_dir/create-summary.json" k6/load_test.js
+~~~
+
+### Raw k6 create output
+
+Trailing spaces on the two console headings were trimmed.
+
+~~~text
+time="2026-12-18T13:17:47+05:30" level=info msg="Run ID m6-a6_ZBMGHYkvBctvj6OsVOQ" source=console
+time="2026-12-18T13:18:50+05:30" level=warning msg="Insufficient VUs, reached 200 active VUs and cannot initialize more" executor=constant-arrival-rate scenario=create_hold
+
+
+  █ THRESHOLDS
+
+    dropped_iterations
+    ✗ 'count==0' count=11684
+
+    http_req_duration
+    ✗ 'p(95)<200' p(95)=632ms
+
+      {scenario:create_hold}
+      ✗ 'p(95)<200' p(95)=642.24ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+      {scenario:create_hold}
+      ✓ 'rate<0.01' rate=0.00%
+
+    http_reqs{scenario:create_hold}
+    ✗ 'count==60000' count=48316
+
+
+  █ TOTAL RESULTS
+
+    HTTP
+    http_req_duration..............: avg=346ms    min=1.46ms  med=388.61ms max=929.22ms p(95)=632ms    p(99)=688.85ms
+      { expected_response:true }...: avg=346ms    min=1.46ms  med=388.61ms max=929.22ms p(95)=632ms    p(99)=688.85ms
+      { scenario:create_hold }.....: avg=451.51ms min=42.24ms med=421.32ms max=929.22ms p(95)=642.24ms p(99)=700.45ms
+    http_req_failed................: 0.00% 0 out of 63315
+      { scenario:create_hold }.....: 0.00% 0 out of 48316
+    http_reqs......................: 63315 351.053736/s
+      { scenario:create_hold }.....: 48316 267.890899/s
+
+    EXECUTION
+    dropped_iterations.............: 11684 64.782624/s
+    iteration_duration.............: avg=346.1ms  min=1.5ms   med=388.68ms max=929.36ms p(95)=632.13ms p(99)=688.94ms
+    iterations.....................: 63315 351.053736/s
+    vus............................: 200   min=0          max=200
+    vus_max........................: 350   min=350        max=350
+
+    NETWORK
+    data_received..................: 24 MB 131 kB/s
+    data_sent......................: 17 MB 95 kB/s
+
+
+
+time="2026-12-18T13:20:47+05:30" level=error msg="thresholds on metrics 'dropped_iterations, http_req_duration, http_req_duration{scenario:create_hold}, http_reqs{scenario:create_hold}' have been crossed"
+~~~
+
+Exit code: `99`.
