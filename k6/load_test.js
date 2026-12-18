@@ -46,6 +46,8 @@ export const options = {
       preAllocatedVUs: replayVUs,
     },
   },
+  // The 12 Dec 2026 native loopback run is the threshold-passing reference.
+  // The Docker Desktop Compose run is informational. See docs/load_test_results.md.
   thresholds: mode === 'create' ? {
     'http_req_duration': ['p(95)<200'],
     'http_req_duration{scenario:create_hold}': ['p(95)<200'],

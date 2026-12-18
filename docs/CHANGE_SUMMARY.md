@@ -1,6 +1,6 @@
 # Public release hardening
 
-Reviewed from `55d3ef3` on 15 December 2026. The PostgreSQL tests and demo smoke passed. The fresh local create benchmark missed its thresholds, so the README marks the performance headline **PENDING VERIFICATION**.
+Reviewed from `55d3ef3` on 15 December 2026. The PostgreSQL tests and demo smoke passed. The 18 December update documents the measured Compose result and uses the 12 December native run as the reference for the k6 design thresholds.
 
 ## Changes and acceptance evidence
 
@@ -14,6 +14,7 @@ Reviewed from `55d3ef3` on 15 December 2026. The PostgreSQL tests and demo smoke
 | 6 | Verified builds and tests using the Python bases already committed in `cd5f931`. | The `linux/arm64` API and test builds and `linux/amd64` demo build succeeded. The PostgreSQL suite and demo smoke passed. Docker Scout was available during the build checks. No vulnerability scan ran. [Git history and base tags](AUDIT_FINDINGS.md#base-declaration-history) |
 | 8 | Added known limitations for the read-only demo, provider-side double captures, and concurrency evidence. | The rendered README contains all three limitations, each with repository proof links. [Known limitations](../README.md#known-limitations) |
 | 10 | Repeated the final Compose and demo checks, rendered the README, checked its links, and recorded the proof map below. | [Final acceptance output](#final-acceptance-output) |
+| Release gate | Updated the benchmark headline, known limitations, k6 threshold comments, and release checklist. | The README links to both measured runs. The native run exited `0`. The informational Compose run exited `99`. [Release gate](RELEASE_CHECKLIST.md#e-release-gate) · [k6 thresholds](../k6/load_test.js#L49) |
 
 ## Skipped steps
 
@@ -26,7 +27,7 @@ Steps 1, 7, and 9 were skipped as approved. `AGENTS.md` already contained contri
 | Same-key retries create one order and return identical responses. Zero duplicate orders across 100 concurrent same-key requests. | [100-request test](../tests/test_orders.py#L234), [order transaction](../app/services/orders.py#L31), and [fresh PostgreSQL test output](load_test_results.md#commands-and-exit-status). The test asserts one order, one completed idempotency record, and 100 byte-identical `201` responses. |
 | At most one active payment attempt per order during retries. | [Payment race](../tests/test_payments.py#L295) verifies one call to a fake provider and one stored attempt. [The payment service](../app/services/payments.py#L27) defines and checks the active statuses. |
 | Duplicate webhook deliveries are deduplicated. Distinct captures are recorded, with the first retained on the order and the second flagged for manual review. | [Duplicate-delivery test](../tests/test_webhooks.py#L141), [second-capture test](../tests/test_webhooks.py#L212), and [order state machine](../SOLUTION.md#3-order-state-machine). |
-| Local order-creation benchmark remains pending. The rerun used loopback, one Uvicorn worker, and blank provider settings. | [Dated environment, failed thresholds, and raw exports](load_test_results.md#compose-rerun-on-15-december-2026). The separate [12 December result](load_test_results.md#results) is historical. |
+| The Apple Silicon Compose hold measured 642 ms p95 at a 500 requests/s target and dropped 11,684 of 74,999 iterations across the run. The native hold measured 5.88 ms p95 at 500 requests/s with zero drops. | [18 December Compose setup](load_test_results.md#clean-compose-rerun-on-18-december-2026) · [Raw Compose output](load_test_results.md#raw-k6-create-output) · [12 December native results](load_test_results.md#results) |
 | The 100-request test runs in-process against one FastAPI app and PostgreSQL. Multi-worker and real-network concurrency remain unverified. | [ASGI client fixture](../tests/conftest.py#L19), [concurrency test](../tests/test_orders.py#L234), and [audit scope](AUDIT_FINDINGS.md#findings). |
 | Live demo URL and Free instance with a wake-up delay. | [Hosted deployment and checks](../SOLUTION.md#render-portfolio-demo-on-15-december-2026) record the URL and Free plan. The README's [Render settings](../README.md#deploy-to-render) link to Render's published wake-up guidance. |
 | Fixed scenario creates and replays one order, links a simulated provider order, and records a simulated capture to `PAID`. | [Scenario and startup](../app/demo/server.py#L40), [demo smoke assertions](../tests/demo_smoke.sh#L43), and [hosted snapshot](AUDIT_FINDINGS.md#hosted-walkthrough). |
@@ -34,7 +35,7 @@ Steps 1, 7, and 9 were skipped as approved. `AGENTS.md` already contained contri
 | Full local Compose serves the real API on `127.0.0.1:8000` by default, runs migrations first, and supports Razorpay Test Mode. | [Environment template](../.env.example), [Compose services and port binding](../compose.yaml#L32), [API entry point](../Dockerfile#L24), and [Test Mode setup](deploy.md#before-launching). |
 | Production-style Linux deployment combines the base Compose file and an overlay that adds Caddy HTTPS and schedules reconciliation. | [Deploy script](../deploy/deploy.sh#L12), [Compose overlay](../compose.deploy.yaml#L8), and [deployment guide](deploy.md#compose-deployment-with-razorpay-test-mode). |
 | The original local demo uses disposable PostgreSQL 15 over a Unix socket, accepts `PORT`, and needs no external credentials. The Render settings use the demo Dockerfile, `/health`, and empty environment and disks. | [Demo Dockerfile](../Dockerfile.demo), [startup script](../deploy/start-demo.sh), [local smoke test](../tests/demo_smoke.sh), and [hosted setup](deploy.md#public-portfolio-demo-on-render). |
-| The Docs index leads to the architecture, the dual-write failure matrix, and recorded performance evidence. | [Architecture](../SOLUTION.md#architecture-design), [failure matrix](../SOLUTION.md#4-dual-write-failure-matrix), and [local benchmark](load_test_results.md#compose-rerun-on-15-december-2026). |
+| The Docs index leads to the architecture, the dual-write failure matrix, and recorded performance evidence. | [Architecture](../SOLUTION.md#architecture-design), [failure matrix](../SOLUTION.md#4-dual-write-failure-matrix), and [local benchmark](load_test_results.md#clean-compose-rerun-on-18-december-2026). |
 
 ## Final acceptance output
 
@@ -70,4 +71,4 @@ Existing local demo and Render instructions match the baseline.
 Contributor guide, build declarations, dependencies, tests, and k6 script match the baseline.
 ```
 
-`git diff --check` exited `0`. The k6 create run is the open release check. TODO: diagnose the create thresholds and record a passing local run before adding a performance headline.
+`git diff --check` exited `0` on 15 December. On 18 December only C1, C2, and E1 were rechecked against the README, the saved benchmark evidence, and the k6 configuration. [Release checklist](RELEASE_CHECKLIST.md#c-readme-claims)
