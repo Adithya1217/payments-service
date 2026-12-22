@@ -8,9 +8,10 @@ Creates exactly one order per idempotency key and at most one active payment att
 
 ## Docs
 
-- [Architecture](SOLUTION.md#architecture-design)
+- [Architecture diagram](docs/ARCHITECTURE.md) · [Design notes](SOLUTION.md#architecture-design)
 - [Dual-write failures and recovery](SOLUTION.md#4-dual-write-failure-matrix)
-- [Local load-test results](docs/load_test_results.md#clean-compose-rerun-on-18-december-2026)
+- Benchmark results · [Native](docs/load_test_results.md#results) · [Docker Compose](docs/load_test_results.md#clean-compose-rerun-on-18-december-2026)
+- [Release checklist](docs/RELEASE_CHECKLIST.md)
 
 ## What the live demo is (and isn't)
 
